@@ -1,4 +1,5 @@
 from collections import deque
+import base_state as bs
 
 class GameStateManager():
     def __init__(self):
@@ -6,18 +7,23 @@ class GameStateManager():
 
     def push(self, state):
         self._stack.append(state)
+        state.on_enter()
 
     def pop(self):
-        if not self._stack:
-            return None
-        return self._stack.pop()
+        if self._stack:
+            top_element = self._stack[-1]
+            top_element.on_exit()
+            self._stack.pop()
+            if self._stack:
+                self._stack[-1].on_resume()
     
     def switch(self, state):
-        if not self._stack:
-            self.push(state)
-        else:
+        if self._stack:
+            self._stack[-1].on_exit()
             self._stack.pop()
-            self._stack.append(state)
+
+        self._stack.append(state)
+        state.on_enter()
 
     def handle_event(self, event):
         if self._stack:

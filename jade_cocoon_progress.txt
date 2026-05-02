@@ -1,0 +1,250 @@
+JADE COCOON REMAKE — PROJECT SUMMARY
+=====================================
+Python / Pygame CE
+Last updated: May 2026
+
+
+═══════════════════════════════════════
+WHAT WE'RE BUILDING
+═══════════════════════════════════════
+
+A Python/Pygame CE remake of Jade Cocoon (PS1, 1999).
+Core systems: overworld/village traversal, dungeon exploration,
+random encounters, turn-based combat, monster capture, monster
+merging, inventory, and save/load.
+
+Why Python over Godot: the game's complexity lives in its systems
+(especially the merge algorithm), not its rendering. Python is
+well-suited to logic-heavy design. Pygame CE covers everything
+needed visually. No engine learning curve = faster progress.
+
+
+═══════════════════════════════════════
+FOLDER STRUCTURE
+═══════════════════════════════════════
+
+jade_cocoon/
+├── main.py
+├── core/
+│   ├── base_state.py
+│   ├── state_manager.py
+│   ├── renderer.py
+│   ├── assets.py
+│   └── audio.py
+├── states/
+│   ├── base_state.py
+│   ├── menu_state.py
+│   ├── village_state.py
+│   ├── dungeon_state.py
+│   ├── battle_state.py
+│   └── merge_state.py
+├── systems/
+│   ├── combat.py
+│   ├── monsters.py
+│   └── entities.py
+├── data/
+│   ├── monsters.json
+│   ├── items.json
+│   └── maps/
+└── saves/
+
+
+═══════════════════════════════════════
+WHAT WE HAVE BUILT SO FAR
+═══════════════════════════════════════
+
+1. main.py — COMPLETE
+   - pygame init, 320x240 window with pg.FULLSCREEN | pg.SCALED
+   - Game loop with event polling and clean quit (pg.QUIT + Q key)
+   - Delta time: dt = clock.tick(60) / 1000  (seconds, not ms)
+   - 60fps cap via clock.tick(60)
+   - Resolution 320x240 chosen deliberately for PS1 aesthetic;
+     pg.SCALED handles upscaling automatically
+
+2. core/base_state.py — COMPLETE
+   - Template/parent class all game states inherit from
+   - Methods (all pass by default, overridden by child states):
+       handle_event(self, event)
+       update(self, dt)
+       draw(self, screen)
+       on_enter(self)       — called when state is pushed
+       on_exit(self)        — called when state is popped
+       on_resume(self)      — called when state below becomes
+                              active again after one above it pops
+
+3. core/state_manager.py — IN PROGRESS
+   - Uses collections.deque as the stack
+   - push(state), pop(), switch(state) implemented
+   - handle_event, update, draw forwarding implemented
+     (routes calls to top of stack, guards against empty stack)
+   - REMAINING TASK: add lifecycle method calls to push/pop/switch
+     (on_enter, on_exit, on_resume in correct order)
+
+
+═══════════════════════════════════════
+NEXT IMMEDIATE TASK
+═══════════════════════════════════════
+
+Complete state_manager.py by adding lifecycle calls:
+
+  push(state)   → call on_enter on the new state AFTER appending
+  pop()         → call on_exit on the leaving state,
+                  then on_resume on the new top (if stack not empty)
+  switch(state) → call on_exit on leaving state,
+                  then on_enter on new state after appending
+
+Think carefully about order — it matters.
+
+
+═══════════════════════════════════════
+BUILD ORDER (after state manager is done)
+═══════════════════════════════════════
+
+1. core/assets.py       — asset loader, loads sprites/audio/maps
+                          once at startup, caches in memory
+2. core/renderer.py     — wraps all pygame drawing calls,
+                          states never touch pygame.Surface directly
+3. states/menu_state.py — first real state, push → village
+4. states/village_state.py — walkable hub, NPC triggers,
+                              forest gate entrance
+5. core/audio.py        — wraps pygame.mixer
+                          play_sfx(), play_music(), stop_music()
+6. states/dungeon_state.py — tilemap, step counter, encounter rolls,
+                              pushes BattleState with enemy data
+7. systems/entities.py  — Player, Enemy, NPC as dataclasses
+                          (data only, no game logic)
+8. systems/combat.py    — pure functions module, no side effects
+                          calculate_damage(), resolve_turn(),
+                          check_capture_chance()
+9. states/battle_state.py — receives combatants as constructor args,
+                            owns turn loop + action menus,
+                            pops itself and returns result
+10. systems/monsters.py  — MonsterGenes dataclass + merge function
+11. states/merge_state.py — merge UI, takes two monsters in,
+                            returns one out
+
+
+═══════════════════════════════════════
+KEY DESIGN DECISIONS
+═══════════════════════════════════════
+
+STATE MACHINE
+  - Stack-based, not single-variable
+  - Pushing pauses the state below (it stays alive)
+  - Popping resumes the state below via on_resume()
+  - DialogueState, InventoryState etc. can push on top of anything
+  - BattleState receives combatants as constructor args —
+    it never reaches out to grab them itself
+
+RENDERER
+  - Singleton passed to every state
+  - States call renderer methods, never pygame directly
+  - Centralizes camera shake, screen flash, transitions
+
+ENTITIES
+  - Pure dataclasses — data only, no logic
+  - Player/Enemy/NPC know their stats and position,
+    not how to calculate damage
+
+COMBAT
+  - Pure functions module — no side effects, no state
+  - Easy to unit test, easy to balance
+
+DATA
+  - All monster stats, item data, map layouts in JSON files
+  - Loaded once at startup by AssetLoader
+  - Never hardcode a stat value in logic code
+  - Balancing = editing a text file
+
+
+═══════════════════════════════════════
+MONSTER / MERGE SYSTEM DESIGN
+═══════════════════════════════════════
+
+ELEMENT CYCLE
+  Fire beats Wind
+  Wind beats Earth
+  Earth beats Water
+  Water beats Fire
+  Same element = neutral (no bonus damage either way)
+  Damage multiplier on weakness hit: ~2x
+
+MONSTER GENES (MonsterGenes dataclass)
+  parts            dict — visual body part keys per slot
+                   e.g. {"head": "boar_head", "body": "serpent_body"}
+  part_affinities  dict — which element each part belongs to
+                   (used for per-part color tinting at draw time)
+  affinities       dict — four floats summing to 1.0
+                   e.g. {"fire": 0.7, "water": 0.1, ...}
+  stats            dict — hp, atk, def, spd, mag
+  abilities        list — max 4, scored by affinity fit
+  purity           float 0.0–1.0, degrades each generation
+  generation       int — merge depth counter
+  lineage          list — ancestor name trail (last 3 + current)
+
+MERGE LOGIC
+  Visual inheritance:
+    Each body part slot inherits from dominant or recessive parent
+    Probability weighted by dominant parent's purity (0.5–0.85)
+
+  Elemental affinity blending:
+    Dominant contributes more (0.5–0.75 weight based on purity)
+    Result normalized to sum to 1.0
+
+  Stat inheritance:
+    Base = average of both parents
+    Purity pulls stats toward dominant parent
+    Small random variance applied
+
+  Ability inheritance:
+    Pool all abilities from both parents
+    Score each by how well it fits the child's new affinity spread
+    Keep top 4 — hybrids naturally accumulate contextual abilities
+
+  Purity degradation:
+    Same dominant element merge: -8% degradation
+    Different dominant element merge: -18% degradation
+    Child purity = avg(parent purities) * (1 - degradation)
+
+TWO STRATEGIC PATHS
+  Purity stacking — same element + same element each generation
+    Affinity climbs toward 1.0 (e.g. fire 0.7 → 0.82 → 0.91)
+    Stats are "clean" — both parents agree on what it should be
+    Specialist: destroys its favored matchup, weak to its counter
+    Required for element-specific forest areas
+
+  Hybrid building — cross-element merging
+    Ability pools combine from different lineages
+    Interesting synergies: fire+earth gets bulk AND damage
+    Second-gen hybrids can approach 0.25 across all four elements
+    Result: elemental wildcard with no weakness
+    Purity degrades faster, further merges less predictable
+
+VISUAL SYSTEM
+  Layer stack drawn in order:
+    shadow, body, hindlimbs, tail, forelimbs, torso, head,
+    wings, elemental_aura
+
+  Each slot holds a sprite sheet key
+  Merge recombines slots independently from each parent
+  Result is a genuine visual chimera — unique silhouette
+
+  Elemental tinting (improvement over original PS1 game):
+    Each body part carries its element affinity value
+    Color tint applied at draw time per layer
+    Fire parts glow orange-red, water parts shimmer blue, etc.
+    Hybrid monsters visually show their lineage in their coloring
+    PS1 couldn't do this cleanly — we have no such limitation
+
+
+═══════════════════════════════════════
+NOTES ON LEARNING APPROACH
+═══════════════════════════════════════
+
+  - Attempt everything yourself first before asking for help
+  - Tutor will ask questions to guide toward answers, not give them
+  - No full code given upfront — work for it, paste attempts
+  - Current tools: Python, Pygame CE, VS Code or similar
+  - Claude Code installed in terminal for quick questions while coding
+    (but write the code yourself first)
+
