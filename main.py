@@ -1,5 +1,6 @@
 import pygame as pg
 from core.state_manager import GameStateManager
+from states.menu_state import MainMenu
 
 def main():
     # pygame setup
@@ -7,10 +8,14 @@ def main():
     screen = pg.display.set_mode((320, 240), pg.FULLSCREEN | pg.SCALED)
     clock = pg.time.Clock()
     running = True
+    mm = MainMenu()
 
     # GM Instantiation
     GM = GameStateManager()
 
+    # push main menu to the stack first
+    GM.push(mm)
+    
     while running:
         # poll for events
         # pg.QUIT event means the user clicked X to close the window
@@ -29,14 +34,14 @@ def main():
         if keys[pg.K_q]:
             running = False
 
-        # flip() the display to put your work on screen (blit)
-        pg.display.flip()
-
         # delta time is useful for calculating physics(time between frames)
         dt = (clock.tick(60)) / 1000 # limits FPS to 60
 
         GM.update(dt)
         GM.draw(screen)
+
+        # flip() the display to put your work on screen (blit)
+        pg.display.flip()
 
     pg.quit()
 

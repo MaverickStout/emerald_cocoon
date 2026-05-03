@@ -1,5 +1,4 @@
 from collections import deque
-import base_state as bs
 
 class GameStateManager():
     def __init__(self):
