@@ -8,10 +8,11 @@ def main():
     screen = pg.display.set_mode((320, 240), pg.FULLSCREEN | pg.SCALED)
     clock = pg.time.Clock()
     running = True
-    mm = MainMenu()
 
     # GM Instantiation
     GM = GameStateManager()
+
+    mm = MainMenu(GM)
 
     # push main menu to the stack first
     GM.push(mm)
@@ -24,9 +25,6 @@ def main():
                 running = False
 
             GM.handle_event(event)
-
-        # fill the screen with a color for testing
-        screen.fill("purple")
 
         # RENDER YOUR GAME HERE
 
