@@ -9,4 +9,4 @@ class MainMenu(BaseState):
         pass
     def draw(self, screen):
         font_rendered = self.font.render("Main Menu", False, "black")
-        screen.blit(font_rendered, (50, 50))
+        screen.blit(font_rendered, (65, 50))
